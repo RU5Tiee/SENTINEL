@@ -1,0 +1,51 @@
+🔌 POWER (this is where people mess up)
+Motor Battery (+ ~7.4V) → VM (driver)
+Motor Battery (−) → COMMON GND rail
+ESP32 GND → SAME GND rail
+ESP32 3.3V → VCC (driver logic)
+
+👉 All grounds = one single node (ESP32 + battery − + driver GND)
+
+⚡ CAPACITORS
+100µF + 10µF → between VM and GND (parallel, both)
+0.1µF → between VCC and GND
+
+✔ Your added 10µF is correct — improves transient stability
+✔ Keep leads short
+
+🧠 ESP32 → TB6612FNG
+ESP32        → Driver
+
+3V3          → VCC
+GND          → GND
+Battery +    → VM
+
+GPIO25       → PWMA
+GPIO26       → AIN1
+GPIO27       → AIN2
+
+GPIO14       → PWMB
+GPIO12       → BIN1
+GPIO13       → BIN2
+
+GPIO33       → STBY
+
+👉 STBY must be HIGH, otherwise driver is dead
+
+⚙️ MOTOR CONNECTION
+Motor A (FORWARD / BACK)
+AO1 → Motor wire 1
+AO2 → Motor wire 2
+
+Motor B (FORWARD / BACK)
+BO1 → Motor wire 1
+BO2 → Motor wire 2
+📡 GPS (NEO-6M)
+GPS        → ESP32
+
+VCC        → 3.3V (or 5V if module supports)
+GND        → GND
+TX         → GPIO16 (RX2)
+RX         → GPIO17 (TX2)
+🚨 LED (override indicator)
+GPIO32 → Resistor (1k–10k) → LED → GND

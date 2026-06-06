@@ -1,0 +1,26 @@
+[
+    {
+        "name": "SOUTH ZONE",
+        "lat_min": 23.181390,
+        "lat_max": 23.181590,
+        "lng_min": 72.622668,
+        "lng_max": 72.622868,
+        "limit": 1
+    },
+    {
+        "name": "MIDDLE ZONE",
+        "lat_min": 23.181591,
+        "lat_max": 23.181790,
+        "lng_min": 72.622668,
+        "lng_max": 72.622868,
+        "limit": 3
+    },
+    {
+        "name": "NORTH ZONE",
+        "lat_min": 23.181791,
+        "lat_max": 23.181990,
+        "lng_min": 72.622668,
+        "lng_max": 72.622868,
+        "limit": 6
+    }
+]

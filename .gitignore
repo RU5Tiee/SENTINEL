@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+dist/
+build/
+*.spec
+venv/
+.venv/
+env/
+
+# Database — auto-generated on first run
+sentinel.db
+
+# Logs — auto-generated at runtime
+backend/logs/
+logs/
+
+# OS
+desktop.ini
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Large media / binary artefacts (kept local only)
+*.pptx
+*.pdf
+*.mp4
+*.jpeg
+*.jpg
+
+# Agent config (not project code)
+gemini.md
+gemini-conversation-*.json

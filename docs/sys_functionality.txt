@@ -1,0 +1,42 @@
+SENTINEL: SYSTEM FUNCTIONALITY & FEATURE LIST
+
+1. CORE LOGIC & ENFORCEMENT (THE "BRAIN")
+-----------------------------------------
+* Database-Driven Geofencing: Queries a local SQLite database (sentinel.db) in real-time. Cross-references live lat/lng against predefined lat_min, lat_max, lng_min, and lng_max coordinates.
+* Intelligent Speed Limiting: Automatically fetches the max_speed for the current zone. If the speed exceeds this limit, the system enters LIMITING mode, restricting power output.
+* Strategic Override: A 15-second emergency override allows temporary bypass of limits, indicated by a pulsing red/white caution border on the UI.
+* Automatic Zone Recovery: Limits are removed as soon as the car exits database-defined boundaries, reverting to NORMAL (Open Road) mode.
+
+2. LIVE TELEMETRY DASHBOARD (THE "INTERFACE")
+---------------------------------------------
+* Real-Time Speedometer: Large, high-contrast digital readout of current speed in km/h.
+* Satellite Lock Monitoring: Displays the number of connected satellites (SAT LOCK) for GPS accuracy confidence.
+* Zone Alert System: HUD notification pops up when entering/exiting zones, showing the zone name and the active limit.
+* Dynamic Limit Warning: Central pop-up warning triggers if the user attempts to over-speed while in LIMITING mode.
+* Power Output Monitor: Real-time progress bar showing throttle/power percentage sent to the motors.
+
+3. ADVANCED ANALYTICS & BLACK-BOX LOGGING
+-----------------------------------------
+* Tabbed Interface: Dedicated "Analytics" tab with a professional black background.
+* Speed vs. Time Graph: Overlays actual speed against the database limit line to verify clipping.
+* Speed vs. Distance Graph: Tracks performance over the total path traveled using the Haversine formula.
+* Physics Analysis (Deceleration): Calculates and plots deceleration (m/s^2) vs. time and distance to monitor braking/slowing efficiency.
+
+4. TELEMETRY STATES
+-------------------
+[DEFAULT / IDLE STATE]
+- UI Status: "SYSTEM OFFLINE" or waiting for connection.
+- Telemetry: Speed, Limit, and Throttle default to 0. GPS shows 0.000000.
+- Map: Static, centered on home base.
+- Graphs: Empty, awaiting data stream.
+
+[ACTIVE / CONNECTED STATE]
+- Live Stream: WebSocket (ws) establishes a high-speed data pipe.
+- GPS Processing: Car marker moves in real-time; "System Live" crawler pulses.
+- Dynamic Database Query: V-LIMIT and ZONE fields update instantly based on coordinates.
+- Active Logging: Analytics graphs draw lines immediately, calculating distance for every meter traveled.
+
+5. CONTROL SYSTEM
+-----------------
+* Hybrid Controls: Supports physical keyboard (W/S/Space) and GUI touch/mouse buttons.
+* Safety Priority: The "STOP" command is hardcoded to override all other drive commands for an immediate halt.

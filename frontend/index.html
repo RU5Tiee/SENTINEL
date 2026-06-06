@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SENTINEL Control GUI</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    
+    body {
+      background: #000;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      color: white;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #map {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+
+    /* Tab System */
+    .tab-bar {
+        position: fixed;
+        top: 60px;
+        left: 20px;
+        z-index: 10001;
+        display: flex;
+        gap: 10px;
+        pointer-events: auto;
+    }
+
+    .tab-btn {
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: rgba(255, 255, 255, 0.6);
+        padding: 8px 16px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 1px;
+        transition: all 0.3s;
+    }
+
+    .tab-btn.active {
+        background: rgba(10, 132, 255, 0.3);
+        border-color: #0a84ff;
+        color: #fff;
+        box-shadow: 0 0 15px rgba(10, 132, 255, 0.3);
+    }
+
+    .view-container {
+        flex: 1;
+        position: relative;
+        display: none;
+    }
+
+    .view-container.active {
+        display: block;
+    }
+
+    #analytics-view {
+        background: #000;
+        z-index: 10000;
+        overflow-y: auto;
+        padding: 100px 20px 40px 20px;
+        height: 100vh;
+    }
+
+    .analytics-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+        gap: 20px;
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    .chart-card {
+        background: rgba(20, 20, 20, 0.8);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 20px;
+        padding: 20px;
+        height: 350px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .chart-card h3 {
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        margin-bottom: 15px;
+        color: rgba(255, 255, 255, 0.7);
+        border-left: 3px solid #0a84ff;
+        padding-left: 10px;
+    }
+
+    .chart-container {
+        flex: 1;
+        position: relative;
+    }
+
+    /* Original Dashboard Elements (Modified) */
+    .dashboard {
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1.5fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 1rem;
+      position: relative;
+      z-index: 10;
+      pointer-events: none;
+      padding: 1.5rem;
+    }
+    /* ... (rest of CSS remains similar, ensure pointer-events:auto for controls) */
+    .dashboard > * { pointer-events: auto; }
+
+    /* Caution Border - Red/White Strips */
+    #caution-border {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 9999;
+      pointer-events: none;
+      border: 0px solid transparent;
+      transition: border-width 0.2s;
+    }
+
+    .override-active #caution-border {
+      border: 15px solid;
+      border-image: repeating-linear-gradient(
+        45deg,
+        #ff3b30,
+        #ff3b30 20px,
+        #ffffff 20px,
+        #ffffff 40px
+      ) 15;
+      animation: borderFlash 0.8s infinite alternate;
+    }
+
+    @keyframes borderFlash {
+      from { opacity: 0.5; transform: scale(1); }
+      to { opacity: 1; transform: scale(1.005); }
+    }
+
+    .glass-panel {
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(15px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 20px;
+      padding: 1.2rem;
+    }
+
+    .header-panel {
+        grid-column: 1 / span 3;
+        grid-row: 1;
+        align-self: start;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent);
+        padding: 10px 20px;
+        pointer-events: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        z-index: 10002;
+    }
+
+    h1 { font-size: 1.2rem; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+
+    #override-timer {
+        position: absolute;
+        top: 15px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 1.1rem;
+        color: #ff3b30;
+        font-weight: 800;
+        text-transform: uppercase;
+        background: rgba(255, 59, 48, 0.15);
+        padding: 5px 15px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 59, 48, 0.3);
+        display: none;
+        z-index: 1000;
+        animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+        0% { opacity: 0.7; }
+        50% { opacity: 1; }
+        100% { opacity: 0.7; }
+    }
+
+    #crawler-container {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        background: rgba(52, 199, 89, 0.9);
+        color: black;
+        font-weight: 800;
+        text-transform: uppercase;
+        padding: 5px 0;
+        z-index: 10000;
+        display: none;
+        overflow: hidden;
+    }
+
+    #crawler-text {
+        white-space: nowrap;
+        display: inline-block;
+        padding-left: 100%;
+        animation: crawl 5s linear infinite;
+    }
+
+    #zone-alert {
+        position: absolute;
+        top: 70px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-100px);
+        background: rgba(0, 0, 0, 0.85);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 12px;
+        padding: 12px 25px;
+        color: white;
+        z-index: 2000;
+        text-align: center;
+        transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        pointer-events: none;
+    }
+    #zone-alert.show { transform: translateX(-50%) translateY(0); }
+
+    #limit-warning {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0.8);
+        background: rgba(255, 59, 48, 0.9);
+        color: white;
+        padding: 15px 30px;
+        border-radius: 15px;
+        font-weight: 900;
+        text-transform: uppercase;
+        font-size: 1.5rem;
+        z-index: 5000;
+        display: none;
+        box-shadow: 0 0 30px rgba(255, 59, 48, 0.8);
+        pointer-events: none;
+        border: 3px solid white;
+    }
+    #limit-warning.show { display: block; animation: warningPop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+    
+    @keyframes warningPop {
+        from { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+        to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+
+    #zone-alert .alert-title { font-size: 0.7rem; opacity: 0.7; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 4px; }
+    #zone-alert .alert-msg { font-size: 1.1rem; font-weight: 800; text-transform: uppercase; display: block; }
+    #zone-alert .alert-limit-pill { 
+        display: inline-block; 
+        margin-top: 8px; 
+        background: white; 
+        color: black; 
+        border: 2px solid #ff3b30; 
+        border-radius: 50%; 
+        width: 45px; 
+        height: 45px; 
+        line-height: 41px; 
+        font-size: 1.2rem; 
+        font-weight: 900; 
+    }
+    .alert-entry { border-color: #ff3b30 !important; }
+    .alert-exit { border-color: #34c759 !important; color: #34c759 !important; }
+
+    @keyframes crawl {
+        0% { transform: translate(0, 0); }
+        100% { transform: translate(-100%, 0); }
+    }
+
+    .speed-container {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      place-self: center;
+      text-align: center;
+      padding: 2rem;
+      border-radius: 50%;
+      width: 250px;
+      height: 250px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border: 2px solid rgba(255,255,255,0.2);
+      background: radial-gradient(circle, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.2) 100%);
+      box-shadow: 0 0 50px rgba(0,0,0,0.8);
+    }
+    .speed-value { font-size: 5.5rem; font-weight: 800; line-height: 0.9; color: #fff; }
+    .speed-label { font-size: 0.8rem; opacity: 0.6; margin-top: 5px; text-transform: uppercase; letter-spacing: 1px; }
+
+    .controls-container {
+      grid-column: 1;
+      grid-row: 2;
+      align-self: end;
+      justify-self: start;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 80px;
+    }
+
+    .btn-glass {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 15px;
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.1s;
+    }
+    .btn-glass:active, .btn-glass.active-btn { background: rgba(255, 255, 255, 0.35); transform: scale(0.95); }
+    .btn-stop { background: rgba(10, 132, 255, 0.4); border-color: #0a84ff; }
+    .btn-stop.active-btn { background: #0a84ff; box-shadow: 0 0 15px #0a84ff; }
+
+    .bottom-middle-container {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: end;
+      justify-self: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 15px;
+      width: 100%;
+      max-width: 380px;
+      margin-bottom: 0.5rem;
+    }
+
+    .throttle-wrapper { width: 100%; padding: 1.2rem !important; }
+    progress { width: 100%; height: 12px; border-radius: 10px; appearance: none; overflow: hidden; }
+    progress::-webkit-progress-bar { background: rgba(255,255,255,0.1); }
+    progress::-webkit-progress-value { background: #34c759; box-shadow: 0 0 10px #34c759; }
+
+    /* Premium Slider Styling */
+    #throttle-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 24px;
+        height: 24px;
+        background: #fff;
+        border-radius: 50%;
+        box-shadow: 0 0 10px rgba(52, 199, 89, 0.8), 0 0 20px rgba(52, 199, 89, 0.4);
+        cursor: pointer;
+        border: 2px solid #34c759;
+        transition: transform 0.1s;
+    }
+    #throttle-slider::-webkit-slider-thumb:active { transform: scale(1.2); }
+
+    .btn-override {
+      padding: 0 2.5rem;
+      font-size: 0.9rem;
+      border-radius: 50px;
+      height: 50px;
+      text-transform: uppercase;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+    .btn-override.override-on { 
+        background: #ff3b30; 
+        border-color: #ff3b30;
+        box-shadow: 0 0 20px rgba(255, 59, 48, 0.6);
+    }
+
+    .telemetry-container {
+      grid-column: 3;
+      grid-row: 2;
+      align-self: end;
+      justify-self: end;
+      width: 230px;
+    }
+    .telemetry-item { display: flex; justify-content: space-between; margin-bottom: 0.6rem; font-size: 0.95rem; }
+    .telemetry-value { font-weight: 700; color: #fff; }
+    
+    #tel-zone { color: #0a84ff; text-align: right; font-size: 0.85rem; max-width: 130px; }
+
+    /* Map Customization */
+    .leaflet-control-attribution { display: none; }
+    .car-marker-pulsing {
+        width: 22px;
+        height: 22px;
+        background: #0a84ff;
+        border: 3px solid white;
+        border-radius: 50%;
+        box-shadow: 0 0 20px #0a84ff;
+        animation: markerPulse 2s infinite;
+    }
+    @keyframes markerPulse {
+        0% { transform: scale(1); box-shadow: 0 0 10px #0a84ff; }
+        50% { transform: scale(1.2); box-shadow: 0 0 25px #0a84ff; }
+        100% { transform: scale(1); box-shadow: 0 0 10px #0a84ff; }
+    }
+  </style>
+</head>
+<body id="body-main">
+
+  <div class="header-panel">
+    <h1>Sentinel Strategic Limiter</h1>
+    <div id="override-timer">OVERRIDE: 15s</div>
+    <div style="font-size: 0.8rem; color: #34c759; font-weight: 700;">● LIVE TELEMETRY</div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchView('live')">Live Map</button>
+    <button class="tab-btn" onclick="switchView('analytics')">Analytics</button>
+  </div>
+
+  <!-- LIVE VIEW -->
+  <div id="live-view" class="view-container active">
+    <div id="map"></div>
+    <div id="caution-border"></div>
+    <div id="crawler-container"><div id="crawler-text">SYSTEM LIVE - SENTINEL PROTECTION ACTIVE - SYSTEM LIVE</div></div>
+    <div id="zone-alert">
+      <div class="alert-title">Zone Alert</div>
+      <div class="alert-msg" id="alert-text">Entering Zone</div>
+    </div>
+    <div id="limit-warning">Cannot exceed <span id="warn-limit">0</span> km/h</div>
+
+    <div class="dashboard">
+      <div class="speed-container">
+        <div class="speed-value" id="tel-speed">0</div>
+        <div class="speed-label">KILOMETERS / HOUR</div>
+      </div>
+
+      <div class="controls-container">
+        <button class="btn-glass dir-btn" data-dir="forward" id="btn-forward">W</button>
+        <button class="btn-glass btn-stop" id="btn-stop" onclick="forceStop()">STOP</button>
+        <button class="btn-glass dir-btn" data-dir="reverse" id="btn-reverse">S</button>
+      </div>
+
+      <div class="bottom-middle-container">
+        <div class="throttle-wrapper glass-panel">
+          <label style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:0.85rem; font-weight:700;">POWER OUTPUT <span id="t-val">0</span>%</label>
+          <progress id="throttle-bar" max="100" value="0"></progress>
+        </div>
+        <button class="btn-glass btn-override" id="btn-override" onclick="triggerOverride()">Override: OFF</button>
+      </div>
+
+      <div class="telemetry-container glass-panel">
+        <div class="telemetry-item"><span>MODE</span><span class="telemetry-value" id="tel-mode">NORMAL</span></div>
+        <div class="telemetry-item"><span>ZONE</span><span class="telemetry-value" id="tel-zone">OPEN ROAD</span></div>
+        <hr style="border: 0; border-top: 1px solid rgba(255,255,255,0.15); margin: 0.8rem 0;">
+        <div class="telemetry-item" style="font-size: 0.8rem; opacity: 0.8;"><span>GPS POS</span><span id="tel-coords">0.000000, 0.000000</span></div>
+        <div class="telemetry-item" style="font-size: 0.8rem; opacity: 0.8;"><span>SAT LOCK</span><span id="tel-sat">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANALYTICS VIEW -->
+  <div id="analytics-view" class="view-container">
+    <div class="analytics-grid">
+        <div class="chart-card">
+            <h3>Speed vs Time</h3>
+            <div class="chart-container"><canvas id="chart-speed-time"></canvas></div>
+        </div>
+        <div class="chart-card">
+            <h3>Speed vs Distance</h3>
+            <div class="chart-container"><canvas id="chart-speed-dist"></canvas></div>
+        </div>
+        <div class="chart-card">
+            <h3>Deceleration vs Time</h3>
+            <div class="chart-container"><canvas id="chart-decel-time"></canvas></div>
+        </div>
+        <div class="chart-card">
+            <h3>Deceleration vs Distance</h3>
+            <div class="chart-container"><canvas id="chart-decel-dist"></canvas></div>
+        </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    // --- TAB SWITCHING ---
+    function switchView(view) {
+        document.querySelectorAll('.view-container').forEach(v => v.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        
+        document.getElementById(view + '-view').classList.add('active');
+        event.target.classList.add('active');
+        
+        if (view === 'live') {
+            map.invalidateSize();
+        }
+    }
+
+    // --- MAP INITIALIZATION ---
+    const userPos = [23.1816901, 72.6227685];
+    const map = L.map('map', {
+        zoomControl: false,
+        attributionControl: false
+    }).setView(userPos, 19);
+
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19
+    }).addTo(map);
+
+    const carIcon = L.divIcon({
+        className: 'car-marker',
+        html: '<div class="car-marker-pulsing"></div>',
+        iconSize: [22, 22]
+    });
+    const carMarker = L.marker(userPos, { icon: carIcon }).addTo(map);
+    
+    let zonesLayer = L.layerGroup().addTo(map);
+    let firstFix = true;
+
+    // --- ANALYTICS DATA ---
+    const history = {
+        time: [],
+        dist: [],
+        speed: [],
+        limit: [],
+        decel: []
+    };
+    let totalDistance = 0;
+    let lastPos = null;
+    let lastSpeed = 0;
+    let startTime = Date.now();
+
+    function haversine(p1, p2) {
+        const R = 6371e3; // meters
+        const φ1 = p1[0] * Math.PI/180;
+        const φ2 = p2[0] * Math.PI/180;
+        const Δφ = (p2[0]-p1[0]) * Math.PI/180;
+        const Δλ = (p2[1]-p1[1]) * Math.PI/180;
+        const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+                Math.cos(φ1) * Math.cos(φ2) *
+                Math.sin(Δλ/2) * Math.sin(Δλ/2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        return R * c;
+    }
+
+    // --- CHART INITIALIZATION ---
+    const chartConfig = (label, color) => ({
+        type: 'line',
+        data: { labels: [], datasets: [{ label, data: [], borderColor: color, backgroundColor: color + '22', fill: true, tension: 0.4, borderWidth: 2, pointRadius: 0 }] },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: 'rgba(255,255,255,0.5)', maxTicksLimit: 8 } },
+                y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: 'rgba(255,255,255,0.5)' } }
+            },
+            plugins: { legend: { display: false } }
+        }
+    });
+
+    const charts = {
+        speedTime: new Chart(document.getElementById('chart-speed-time'), {
+            ...chartConfig('Speed', '#0a84ff'),
+            options: { ...chartConfig().options, plugins: { legend: { display: true, labels: { color: '#fff' } } } }
+        }),
+        speedDist: new Chart(document.getElementById('chart-speed-dist'), chartConfig('Speed', '#34c759')),
+        decelTime: new Chart(document.getElementById('chart-decel-time'), chartConfig('Deceleration', '#ff3b30')),
+        decelDist: new Chart(document.getElementById('chart-decel-dist'), chartConfig('Deceleration', '#ff9500'))
+    };
+
+    // Add Limit line to Speed/Time chart
+    charts.speedTime.data.datasets.push({
+        label: 'Limit',
+        data: [],
+        borderColor: '#ff3b30',
+        borderDash: [5, 5],
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: false
+    });
+
+    function updateCharts(d) {
+        const now = ((Date.now() - startTime) / 1000).toFixed(1);
+        
+        // Calculate Distance
+        if (lastPos && (d.lat !== lastPos[0] || d.lng !== lastPos[1])) {
+            const delta = haversine(lastPos, [d.lat, d.lng]);
+            if (delta < 50) { // Filter GPS jumps
+                totalDistance += delta;
+            }
+        }
+        lastPos = [d.lat, d.lng];
+
+        // Calculate Deceleration (m/s^2)
+        const v1 = lastSpeed / 3.6;
+        const v2 = d.speed / 3.6;
+        const dv = v1 - v2;
+        const decel = dv > 0 ? dv : 0; // Only positive deceleration
+        lastSpeed = d.speed;
+
+        // Store History (Keep last 100 points)
+        history.time.push(now);
+        history.dist.push(totalDistance.toFixed(1));
+        history.speed.push(d.speed);
+        history.limit.push(d.limit);
+        history.decel.push(decel.toFixed(2));
+
+        if (history.time.length > 100) {
+            Object.values(history).forEach(arr => arr.shift());
+        }
+
+        // Update Speed vs Time
+        charts.speedTime.data.labels = history.time;
+        charts.speedTime.data.datasets[0].data = history.speed;
+        charts.speedTime.data.datasets[1].data = history.limit;
+        
+        // Update Speed vs Distance
+        charts.speedDist.data.labels = history.dist;
+        charts.speedDist.data.datasets[0].data = history.speed;
+
+        // Update Decel vs Time
+        charts.decelTime.data.labels = history.time;
+        charts.decelTime.data.datasets[0].data = history.decel;
+
+        // Update Decel vs Distance
+        charts.decelDist.data.labels = history.dist;
+        charts.decelDist.data.datasets[0].data = history.decel;
+
+        Object.values(charts).forEach(c => c.update('none'));
+    }
+
+    // --- STATE & WEBSOCKET ---
+    // Control state — sent to backend which forwards to ESP32
+    let s = { throttle: 0, drive: 'stop', override: 0 };
+
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsHost = window.location.protocol === 'file:' ? '127.0.0.1:5000' : window.location.host;
+    const ws = new WebSocket(`${wsProtocol}//${wsHost}/ws`);
+
+    // --- FETCH AND DRAW GEOFENCES FROM DB ---
+    async function loadZones() {
+        try {
+            const response = await fetch('/api/zones');
+            const zones = await response.json();
+
+            zonesLayer.clearLayers();
+            zones.forEach(z => {
+                L.rectangle([[z.lat_min, z.lng_min], [z.lat_max, z.lng_max]], {
+                    color: "#ff3b30",
+                    weight: 3,
+                    fillOpacity: 0.15,
+                    dashArray: '8, 8'
+                }).addTo(zonesLayer).bindPopup(`<b>${z.name}</b><br>Limit: ${z.max_speed} km/h`);
+            });
+        } catch (error) {
+            console.error("Failed to load zones:", error);
+        }
+    }
+
+    loadZones();
+
+    let lastZone = "OPEN ROAD";
+
+    function showAlert(msg, type) {
+        const alertEl = document.getElementById('zone-alert');
+        const textEl = document.getElementById('alert-text');
+
+        textEl.innerText = msg;
+        alertEl.classList.remove('alert-entry', 'alert-exit');
+        alertEl.classList.add(type === 'entry' ? 'alert-entry' : 'alert-exit');
+
+        alertEl.classList.add('show');
+        setTimeout(() => alertEl.classList.remove('show'), 3000);
+    }
+
+    ws.onmessage = (event) => {
+        const d = JSON.parse(event.data);
+
+        const currentZone = d.zone || "OPEN ROAD";
+        if (currentZone !== lastZone) {
+            if (currentZone === "OPEN ROAD") {
+                showAlert("Speed Limit Removed", "exit");
+            } else {
+                showAlert(`Entering ${currentZone} - Limit: ${d.limit} km/h`, "entry");
+            }
+            lastZone = currentZone;
+        }
+
+        document.getElementById('tel-speed').innerText = Math.round(d.speed);
+        document.getElementById('tel-coords').innerText = `${parseFloat(d.lat).toFixed(6)}, ${parseFloat(d.lng).toFixed(6)}`;
+        document.getElementById('tel-sat').innerText = d.sat || 0;
+        document.getElementById('tel-zone').innerText = d.zone || "OPEN ROAD";
+
+        const modeEl = document.getElementById('tel-mode');
+        modeEl.innerText = d.mode;
+        modeEl.style.color = d.mode === 'NORMAL' ? '#34c759' : (d.mode === 'LIMITING' ? '#ff9500' : '#ff3b30');
+
+        if (d.override) document.getElementById('body-main').classList.add('override-active');
+        else document.getElementById('body-main').classList.remove('override-active');
+
+        // Speed limit warning
+        const warnEl = document.getElementById('limit-warning');
+        if (d.mode === 'LIMITING' && s.drive !== 'stop') {
+            document.getElementById('warn-limit').innerText = d.limit;
+            warnEl.classList.add('show');
+        } else {
+            warnEl.classList.remove('show');
+        }
+
+        // Update Map marker
+        if (d.lat > 1.0 && d.lng > 1.0) {
+            const pos = [d.lat, d.lng];
+            carMarker.setLatLng(pos);
+            if (firstFix) {
+                map.setView(pos, 19);
+                firstFix = false;
+            }
+        }
+
+        updateCharts(d);
+    };
+
+    // --- CONTROL LOGIC ---
+    let rampInterval = null;
+
+    function sendControl() {
+        if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(s));
+        }
+    }
+
+    function updateUI() {
+        const tVal = Math.floor(s.throttle);
+        document.getElementById('t-val').innerText = tVal;
+        document.getElementById('throttle-bar').value = tVal;
+        document.getElementById('btn-stop').classList.toggle('active-btn', s.drive === 'stop');
+    }
+
+    function startRampLoop() {
+        if (rampInterval) return;
+        rampInterval = setInterval(() => {
+            let changed = false;
+            if (s.drive !== 'stop') {
+                // Rise: 0 to 100 in ~1.5 seconds
+                if (s.throttle < 100) {
+                    s.throttle = Math.min(s.throttle + 2, 100);
+                    changed = true;
+                }
+            } else {
+                // Fall: back to 0 in ~0.8 seconds
+                if (s.throttle > 0) {
+                    s.throttle = Math.max(s.throttle - 4, 0);
+                    changed = true;
+                }
+            }
+
+            if (changed) {
+                updateUI();
+                sendControl();
+            } else if (s.throttle === 0 && s.drive === 'stop') {
+                clearInterval(rampInterval);
+                rampInterval = null;
+                sendControl(); // Final sync
+            }
+        }, 30);
+    }
+
+    function setDrive(driveCmd) {
+        s.drive = driveCmd;
+        updateUI();
+        startRampLoop();
+    }
+
+    let overrideTimer = null;
+    let overrideSeconds = 15;
+
+    function triggerOverride() {
+        if (s.override) return; // Prevent multiple triggers
+
+        s.override = 1;
+        overrideSeconds = 15;
+
+        const btn = document.getElementById('btn-override');
+        const timerEl = document.getElementById('override-timer');
+        const crawler = document.getElementById('crawler-container');
+
+        btn.innerText = 'OVERRIDING...';
+        btn.classList.add('override-on');
+        timerEl.style.display = 'block';
+        timerEl.innerText = `OVERRIDE: ${overrideSeconds}s`;
+        crawler.style.display = 'none';
+        sendControl();
+
+        overrideTimer = setInterval(() => {
+            overrideSeconds--;
+            if (overrideSeconds <= 0) {
+                clearInterval(overrideTimer);
+                s.override = 0;
+
+                btn.innerText = 'Override: OFF';
+                btn.classList.remove('override-on');
+                timerEl.style.display = 'none';
+
+                crawler.style.display = 'block';
+                setTimeout(() => {
+                    crawler.style.display = 'none';
+                }, 5000);
+
+                sendControl();
+            } else {
+                timerEl.innerText = `OVERRIDE: ${overrideSeconds}s`;
+            }
+        }, 1000);
+    }
+
+    function forceStop() { setDrive('stop'); }
+
+    document.querySelectorAll('.dir-btn').forEach(btn => {
+        const dir = btn.getAttribute('data-dir');
+        btn.addEventListener('mousedown', () => setDrive(dir));
+        btn.addEventListener('mouseup', () => setDrive('stop'));
+        btn.addEventListener('mouseleave', () => { if (s.drive === dir) setDrive('stop'); });
+        btn.addEventListener('touchstart', (e) => { e.preventDefault(); setDrive(dir); });
+        btn.addEventListener('touchend', (e) => { e.preventDefault(); setDrive('stop'); });
+    });
+
+    // Keyboard controls: W=forward, S=reverse, Space=stop
+    document.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        const k = e.key.toLowerCase();
+        if (k === 'w') setDrive('forward');
+        else if (k === 's') setDrive('reverse');
+        else if (k === ' ') { e.preventDefault(); forceStop(); }
+    });
+
+    document.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        if (k === 'w' || k === 's' || k === 'a' || k === 'd') {
+            forceStop();
+        }
+    });
+  </script>
+</body>
+</html>
+
+</body>
+</html>
